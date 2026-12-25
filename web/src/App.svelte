@@ -24,8 +24,11 @@
     Terminal,
     Trash2,
     Wifi,
+    X,
     Zap,
   } from '@lucide/svelte';
+  import { cubicOut } from 'svelte/easing';
+  import { fade, fly } from 'svelte/transition';
   import {
     api,
     formatBytes,
@@ -579,56 +582,13 @@
             </h2>
           </div>
           <button
-            onclick={() => (showAddForm = !showAddForm)}
+            onclick={() => (showAddForm = true)}
             class="brand-btn inline-flex items-center gap-1 rounded-[10px] px-3 py-1.5 font-mono text-[11.5px] font-semibold transition"
           >
             <Plus class="h-3.5 w-3.5" />
             Добавить
           </button>
         </div>
-
-        {#if showAddForm}
-          <form onsubmit={handleAddSubscription} class="deck-well mb-3 flex flex-col gap-2.5 p-3">
-            <textarea
-              bind:value={addInput}
-              rows="2"
-              required
-              placeholder="Вставь URL подписки (Remnawave) или vless:// / hysteria2:// ссылку"
-              class="deck-input w-full resize-none rounded-[9px] px-2.5 py-2 font-mono text-xs"
-            ></textarea>
-            <div class="grid grid-cols-2 gap-2">
-              <input
-                bind:value={addName}
-                placeholder="Имя (опц.)"
-                class="deck-input rounded-[9px] px-2.5 py-1.5 text-xs"
-              />
-              <select
-                bind:value={addUserAgent}
-                class="deck-input rounded-[9px] px-2 py-1.5 font-mono text-[11px]"
-                title="User-Agent для Remnawave"
-              >
-                <option value="">Happ/JDeck (XRAY_JSON)</option>
-                <option value="v2raytun/2.0.0">v2raytun (Base64 links)</option>
-              </select>
-            </div>
-            <div class="flex items-center justify-end gap-2 pt-0.5">
-              <button
-                type="button"
-                onclick={() => (showAddForm = false)}
-                class="deck-tool-btn rounded-[9px] px-3 py-1.5 font-mono text-xs"
-              >
-                Отмена
-              </button>
-              <button
-                type="submit"
-                disabled={addingSub}
-                class="brand-btn rounded-[9px] px-3.5 py-1.5 font-mono text-xs font-semibold transition disabled:opacity-50"
-              >
-                {addingSub ? 'Загрузка…' : 'Импорт'}
-              </button>
-            </div>
-          </form>
-        {/if}
 
         <div class="flex flex-col gap-2.5">
           {#if !snap || snap.subscriptions.length === 0}
@@ -1153,3 +1113,93 @@
     </main>
   </div>
 </div>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && showAddForm) showAddForm = false;
+  }}
+/>
+
+{#if showAddForm}
+  <div
+    class="deck-modal-backdrop fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh]"
+    transition:fade={{ duration: 170 }}
+    onclick={(e) => {
+      if (e.target === e.currentTarget) showAddForm = false;
+    }}
+    role="presentation"
+  >
+    <div
+      class="deck-modal w-full max-w-[500px] p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-sub-modal-title"
+      transition:fly={{ y: -22, duration: 240, easing: cubicOut }}
+    >
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <Radio class="h-4 w-4 shrink-0" style="color: var(--accent-text);" />
+          <h2
+            id="add-sub-modal-title"
+            class="font-mono text-[12px] font-bold tracking-[0.1em] uppercase"
+            style="color: var(--text);"
+          >
+            Добавить подписку
+          </h2>
+        </div>
+        <button
+          type="button"
+          onclick={() => (showAddForm = false)}
+          class="deck-tool-btn rounded-[10px] p-1.5"
+          title="Закрыть (Esc)"
+          aria-label="Закрыть"
+        >
+          <X class="h-4 w-4" />
+        </button>
+      </div>
+
+      <form onsubmit={handleAddSubscription} class="flex flex-col gap-3">
+        <textarea
+          bind:value={addInput}
+          rows="3"
+          required
+          placeholder="Вставь URL подписки (Remnawave) или vless:// / hysteria2:// ссылку"
+          class="deck-input w-full resize-none rounded-[11px] px-3 py-2.5 font-mono text-xs"
+        ></textarea>
+
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <input
+            bind:value={addName}
+            placeholder="Имя (опц.)"
+            class="deck-input rounded-[11px] px-3 py-2 text-xs"
+          />
+          <select
+            bind:value={addUserAgent}
+            class="deck-input rounded-[11px] px-2.5 py-2 font-mono text-[11px]"
+            title="User-Agent для Remnawave"
+          >
+            <option value="">Happ/JDeck (XRAY_JSON)</option>
+            <option value="v2raytun/2.0.0">v2raytun (Base64 links)</option>
+          </select>
+        </div>
+
+        <div class="mt-1 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onclick={() => (showAddForm = false)}
+            class="deck-tool-btn rounded-[10px] px-3.5 py-2 font-mono text-xs"
+          >
+            Отмена
+          </button>
+          <button
+            type="submit"
+            disabled={addingSub}
+            class="brand-btn rounded-[10px] px-4 py-2 font-mono text-xs font-semibold transition disabled:opacity-50"
+          >
+            {addingSub ? 'Загрузка…' : 'Импорт'}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}

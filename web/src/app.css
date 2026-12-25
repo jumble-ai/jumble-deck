@@ -64,6 +64,7 @@
   --warn-border: rgba(251, 191, 36, 0.38);
   --warn-text: #fde68a;
   --scroll-thumb: #313d5c;
+  --modal-backdrop: rgba(6, 10, 24, 0.62);
 }
 
 /* LIGHT THEME: High-contrast cool slate mist + floating crisp white glass panels */
@@ -116,6 +117,7 @@
   --warn-border: rgba(217, 119, 6, 0.38);
   --warn-text: #92400e;
   --scroll-thumb: #b4c3df;
+  --modal-backdrop: rgba(15, 23, 42, 0.34);
 }
 
 @layer base {
@@ -320,4 +322,19 @@
   box-shadow: var(--announce-shadow);
   backdrop-filter: blur(12px) saturate(145%);
   -webkit-backdrop-filter: blur(12px) saturate(145%);
+}
+
+.deck-modal-backdrop {
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.deck-modal {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow), var(--specular);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
 }
