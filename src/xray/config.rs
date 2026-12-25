@@ -55,14 +55,18 @@ pub fn build_runnable_config(
     let enable_tun = probe_socks_port.is_none() && settings.tun_enabled;
     let socks_port = probe_socks_port.unwrap_or(settings.socks_port);
 
-    match &profile.payload {
+    let mut doc = match &profile.payload {
         ProfilePayload::XrayJson { config } => {
             adapt_panel_xray_json(config, settings, enable_tun, socks_port, probe_socks_port.is_some())
         }
         ProfilePayload::Outbound { outbound } => {
             build_from_outbound(outbound, settings, enable_tun, socks_port, probe_socks_port.is_some())
         }
+    };
+    if let Some(root) = doc.as_object_mut() {
+        inject_outbound_dns_bootstrap(root);
     }
+    doc
 }
 
 fn adapt_panel_xray_json(
@@ -397,6 +401,118 @@ fn ensure_outbound(outbounds: &mut Vec<Value>, tag: &str, def: Value) {
     }
 }
 
+const BOOTSTRAP_DNS_IP: &str = "77.88.8.8";
+
+/// Ensures proxy outbound hostnames (e.g. `*.example.network`) always resolve directly via
+/// bootstrap DNS instead of deadlocking through the proxy/balancer tunnel they are trying to dial.
+fn inject_outbound_dns_bootstrap(root: &mut Map<String, Value>) {
+    let hosts = collect_proxy_outbound_hosts(root);
+    if hosts.is_empty() {
+        return;
+    }
+    let Some(dns) = root.get_mut("dns").and_then(Value::as_object_mut) else {
+        return;
+    };
+
+    let dns_tag = dns
+        .get("tag")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| {
+            dns.insert("tag".to_string(), json!("dns_inbound"));
+            "dns_inbound".to_string()
+        });
+
+    let domains: Vec<String> = hosts.into_iter().map(|h| format!("full:{h}")).collect();
+    let bootstrap_server = json!({
+        "address": BOOTSTRAP_DNS_IP,
+        "port": 53,
+        "domains": domains,
+        "skipFallback": true
+    });
+
+    let servers = dns
+        .entry("servers".to_string())
+        .or_insert_with(|| Value::Array(vec![]));
+    if let Some(arr) = servers.as_array_mut() {
+        arr.insert(0, bootstrap_server);
+    }
+
+    let routing = root
+        .entry("routing".to_string())
+        .or_insert_with(|| json!({}));
+    if let Some(rmap) = routing.as_object_mut() {
+        let rules = rmap
+            .entry("rules".to_string())
+            .or_insert_with(|| Value::Array(vec![]));
+        if let Some(arr) = rules.as_array_mut() {
+            arr.insert(
+                0,
+                json!({
+                    "type": "field",
+                    "inboundTag": [dns_tag],
+                    "ip": [BOOTSTRAP_DNS_IP],
+                    "port": "53",
+                    "outboundTag": "direct"
+                }),
+            );
+        }
+    }
+}
+
+fn collect_proxy_outbound_hosts(root: &Map<String, Value>) -> Vec<String> {
+    let mut hosts = Vec::new();
+    let mut push_host = |raw: &str| {
+        let host = raw.trim().trim_matches(['[', ']']);
+        if host.is_empty() || host.parse::<std::net::IpAddr>().is_ok() {
+            return;
+        }
+        let lower = host.to_ascii_lowercase();
+        if !hosts.contains(&lower) {
+            hosts.push(lower);
+        }
+    };
+
+    let Some(outs) = root.get("outbounds").and_then(Value::as_array) else {
+        return hosts;
+    };
+    for out in outs {
+        if matches!(
+            out.get("protocol").and_then(Value::as_str),
+            Some("freedom" | "blackhole" | "dns")
+        ) {
+            continue;
+        }
+        if let Some(vnext) = out.pointer("/settings/vnext").and_then(Value::as_array) {
+            for item in vnext {
+                if let Some(addr) = item.get("address").and_then(Value::as_str) {
+                    push_host(addr);
+                }
+            }
+        }
+        if let Some(servers) = out.pointer("/settings/servers").and_then(Value::as_array) {
+            for item in servers {
+                if let Some(addr) = item.get("address").and_then(Value::as_str) {
+                    push_host(addr);
+                }
+            }
+        }
+        if let Some(addr) = out.pointer("/settings/address").and_then(Value::as_str) {
+            push_host(addr);
+        }
+        if let Some(peers) = out.pointer("/settings/peers").and_then(Value::as_array) {
+            for peer in peers {
+                if let Some(ep) = peer.get("endpoint").and_then(Value::as_str) {
+                    let host = ep.rsplit_once(':').map_or(ep, |(h, _)| h);
+                    push_host(host);
+                }
+            }
+        }
+    }
+    hosts
+}
+
 fn sanitize_dns(root: &mut Map<String, Value>, enable_tun: bool) {
     if !enable_tun {
         return;
@@ -559,6 +675,86 @@ mod tests {
             cfg.pointer("/routing/rules/0/outboundTag").and_then(Value::as_str),
             Some("custom-edge")
         );
+    }
+
+    #[test]
+    fn non_ru_outbound_domains_get_direct_bootstrap_dns() {
+        let mut settings = Settings::default_with_hwid("jd-test".into());
+        settings.tun_enabled = true;
+
+        let profile = Profile {
+            id: Uuid::new_v4(),
+            subscription_id: None,
+            name: "NonRuPanel".into(),
+            protocol: "vless".into(),
+            address: "edge1.example.network".into(),
+            port: 443,
+            template_kind: "leastLoad".into(),
+            payload: ProfilePayload::XrayJson {
+                config: json!({
+                    "dns": {
+                        "tag": "dns_inbound",
+                        "servers": [
+                            { "address": "https://1.1.1.1/dns-query", "domains": [] }
+                        ]
+                    },
+                    "outbounds": [
+                        {
+                            "tag": "proxy",
+                            "protocol": "vless",
+                            "settings": {
+                                "vnext": [{
+                                    "address": "edge1.example.network",
+                                    "port": 443,
+                                    "users": [{ "id": "00000000-0000-4000-8000-000000000001", "encryption": "none" }]
+                                }]
+                            },
+                            "streamSettings": { "network": "tcp", "security": "tls" }
+                        },
+                        {
+                            "tag": "backup",
+                            "protocol": "vless",
+                            "settings": {
+                                "vnext": [{
+                                    "address": "edge2.example.network",
+                                    "port": 443,
+                                    "users": [{ "id": "00000000-0000-4000-8000-000000000001", "encryption": "none" }]
+                                }]
+                            },
+                            "streamSettings": { "network": "tcp", "security": "tls" }
+                        }
+                    ],
+                    "routing": {
+                        "balancers": [{ "tag": "Balancer", "selector": ["proxy", "backup"] }],
+                        "rules": [
+                            { "type": "field", "inboundTag": ["dns_inbound"], "ip": ["1.1.1.1"], "balancerTag": "Balancer" },
+                            { "type": "field", "network": "tcp,udp", "balancerTag": "Balancer" }
+                        ]
+                    }
+                }),
+            },
+        };
+
+        let cfg = build_runnable_config(&profile, &settings, None);
+        assert_eq!(
+            cfg.pointer("/dns/servers/0/address").and_then(Value::as_str),
+            Some(BOOTSTRAP_DNS_IP)
+        );
+        let bootstrap_domains = cfg
+            .pointer("/dns/servers/0/domains")
+            .and_then(Value::as_array)
+            .unwrap();
+        assert!(bootstrap_domains.contains(&json!("full:edge1.example.network")));
+        assert!(bootstrap_domains.contains(&json!("full:edge2.example.network")));
+        assert_eq!(
+            cfg.pointer("/routing/rules/0/outboundTag").and_then(Value::as_str),
+            Some("direct")
+        );
+        assert_eq!(
+            cfg.pointer("/routing/rules/0/ip/0").and_then(Value::as_str),
+            Some(BOOTSTRAP_DNS_IP)
+        );
+        test_with_local_xray(&cfg);
     }
 
     #[test]
