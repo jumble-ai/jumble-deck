@@ -2,7 +2,7 @@
 
 pkgname=jumble-deck-bin
 _pkgname=jumble-deck
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc='Lightweight Rust daemon + embedded Web UI for Xray-core with native Remnawave XRAY_JSON & x-hwid support (prebuilt binary)'
 arch=('x86_64')
