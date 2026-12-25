@@ -36,7 +36,7 @@ install_latest() {
   fi
 
   local tag archive url sums_url dir
-  tag="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep -m1 '"tag_name"' | cut -d\" -f4)"
+  tag="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep -m1 '"tag_name"' | cut -d '"' -f4)"
   if [[ -z "$tag" ]]; then
     echo "Error: could not determine latest release tag from GitHub." >&2
     exit 1
