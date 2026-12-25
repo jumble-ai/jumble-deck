@@ -599,12 +599,23 @@
             </div>
           {:else}
             {#each subscriptionCards as { sub, count, used, pct } (sub.id)}
-              <div class="deck-sub-card p-3.5 {selectedSubFilter === sub.id ? 'is-selected' : ''}">
+              <div
+                onclick={(e) => {
+                  if ((e.target as HTMLElement | null)?.closest('a, button')) return;
+                  selectedSubFilter = sub.id;
+                }}
+                onkeydown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                    e.preventDefault();
+                    selectedSubFilter = sub.id;
+                  }
+                }}
+                role="button"
+                tabindex="0"
+                class="deck-sub-card cursor-pointer p-3.5 {selectedSubFilter === sub.id ? 'is-selected' : ''}"
+              >
                 <div class="flex items-start justify-between gap-2">
-                  <button
-                    onclick={() => (selectedSubFilter = sub.id)}
-                    class="min-w-0 flex-1 text-left"
-                  >
+                  <div class="min-w-0 flex-1 text-left">
                     <div class="flex items-center gap-1.5">
                       {#if sub.pinned}
                         <Pin class="h-3 w-3 shrink-0" style="color: var(--accent-violet);" />
@@ -628,7 +639,7 @@
                         <span>· ↻{sub.update_interval_hours}h</span>
                       {/if}
                     </div>
-                  </button>
+                  </div>
 
                   {#if sub.has_url}
                     <button
