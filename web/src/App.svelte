@@ -745,10 +745,7 @@
                 {/if}
 
                 {#if sub.announce}
-                  <div
-                    class="mt-2.5 rounded-[10px] border px-3 py-2 text-[11px] leading-snug"
-                    style="background: var(--announce-bg); border-color: var(--announce-border); color: var(--text-2);"
-                  >
+                  <div class="deck-announce mt-2.5 rounded-[10px] px-3 py-2 text-[11px] leading-snug">
                     <p class="whitespace-pre-line">{sub.announce}</p>
                     {#if isHttpUrl(sub.announce_url)}
                       <a
