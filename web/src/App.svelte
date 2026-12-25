@@ -1014,7 +1014,7 @@
 
                   <button
                     onclick={(e) => handlePing(p.id, e)}
-                    class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold transition hover:opacity-80"
+                    class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold transition hover:opacity-80"
                     style="color: {latencyColorVar(ms)};"
                     title="Замерить HTTP 204 пинг"
                   >
