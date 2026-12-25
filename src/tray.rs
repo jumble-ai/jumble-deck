@@ -14,6 +14,10 @@ const ICON_CONNECTED_128: &[u8] = include_bytes!("../deploy/icons/tray-connected
 const ICON_IDLE_64: &[u8] = include_bytes!("../deploy/icons/tray-idle-64.argb");
 const ICON_IDLE_128: &[u8] = include_bytes!("../deploy/icons/tray-idle-128.argb");
 
+const MENU_ICON_CONNECTED: &[u8] = include_bytes!("../deploy/icons/menu-status-connected.png");
+const MENU_ICON_BUSY: &[u8] = include_bytes!("../deploy/icons/menu-status-busy.png");
+const MENU_ICON_IDLE: &[u8] = include_bytes!("../deploy/icons/menu-status-idle.png");
+
 struct DeckTray {
     state: Arc<AppState>,
     rt: TokioHandle,
@@ -106,18 +110,23 @@ impl Tray for DeckTray {
     fn menu(&self) -> Vec<MenuItem<Self>> {
         use ksni::menu::*;
 
-        let status_label = match (&self.status, &self.active_name) {
-            (ConnectionStatus::Connected, Some(name)) => format!("● {name}"),
+        let (status_label, status_icon) = match (&self.status, &self.active_name) {
+            (ConnectionStatus::Connected, Some(name)) => (name.clone(), MENU_ICON_CONNECTED),
             (ConnectionStatus::Connecting | ConnectionStatus::Reconnecting, _) => {
-                "◌ Подключение…".to_string()
+                ("Подключение…".to_string(), MENU_ICON_BUSY)
             }
-            _ => "○ Отключён".to_string(),
+            _ => ("Отключён".to_string(), MENU_ICON_IDLE),
         };
 
         let mut items: Vec<MenuItem<Self>> = vec![
             StandardItem {
                 label: status_label,
-                enabled: false,
+                icon_data: status_icon.to_vec(),
+                activate: Box::new(|this: &mut Self, token| {
+                    if let Err(e) = open_in_default_browser(&this.url, token.as_deref()) {
+                        tracing::warn!("Failed to open browser from tray menu: {e}");
+                    }
+                }),
                 ..Default::default()
             }
             .into(),
@@ -181,35 +190,47 @@ impl Tray for DeckTray {
             );
         }
 
+        let mode_label = match self.routing_mode {
+            RoutingMode::BypassRu => "Smart",
+            RoutingMode::Global => "Global",
+        };
+        let selected_mode = match self.routing_mode {
+            RoutingMode::BypassRu => 0,
+            RoutingMode::Global => 1,
+        };
+
         items.push(MenuItem::Separator);
         items.push(
-            CheckmarkItem {
-                label: "Режим: Smart".to_string(),
-                checked: self.routing_mode == RoutingMode::BypassRu,
-                activate: Box::new(|this: &mut Self, _| {
-                    let st = Arc::clone(&this.state);
-                    this.rt.spawn(async move {
-                        let _ = st
-                            .update_settings(Some(RoutingMode::BypassRu), None, None, None, None)
-                            .await;
-                    });
-                }),
-                ..Default::default()
-            }
-            .into(),
-        );
-        items.push(
-            CheckmarkItem {
-                label: "Режим: Global".to_string(),
-                checked: self.routing_mode == RoutingMode::Global,
-                activate: Box::new(|this: &mut Self, _| {
-                    let st = Arc::clone(&this.state);
-                    this.rt.spawn(async move {
-                        let _ = st
-                            .update_settings(Some(RoutingMode::Global), None, None, None, None)
-                            .await;
-                    });
-                }),
+            Submenu {
+                label: format!("Режим: {mode_label}"),
+                icon_name: "preferences-system-network".to_string(),
+                submenu: vec![
+                    RadioGroup {
+                        selected: selected_mode,
+                        select: Box::new(|this: &mut Self, idx, _| {
+                            let mode = if idx == 0 {
+                                RoutingMode::BypassRu
+                            } else {
+                                RoutingMode::Global
+                            };
+                            let st = Arc::clone(&this.state);
+                            this.rt.spawn(async move {
+                                let _ = st.update_settings(Some(mode), None, None, None, None).await;
+                            });
+                        }),
+                        options: vec![
+                            RadioItem {
+                                label: "Smart".to_string(),
+                                ..Default::default()
+                            },
+                            RadioItem {
+                                label: "Global".to_string(),
+                                ..Default::default()
+                            },
+                        ],
+                    }
+                    .into(),
+                ],
                 ..Default::default()
             }
             .into(),
