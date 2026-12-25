@@ -68,6 +68,7 @@
   let nowSec = $state(Math.floor(Date.now() / 1000));
 
   let toast = $state<{ kind: 'error' | 'ok'; text: string } | null>(null);
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let busyProfileId = $state<string | null>(null);
   let pingingIds = $state<Record<string, boolean>>({});
   let refreshingSubId = $state<string | null>(null);
@@ -86,10 +87,20 @@
   let copiedCapCmd = $state(false);
 
   function notify(kind: 'error' | 'ok', text: string) {
+    if (toastTimer) clearTimeout(toastTimer);
     toast = { kind, text };
-    setTimeout(() => {
-      if (toast?.text === text) toast = null;
+    toastTimer = setTimeout(() => {
+      toast = null;
+      toastTimer = null;
     }, 4000);
+  }
+
+  function dismissToast() {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    toast = null;
   }
 
   function syncSubFilter(s: AppSnapshot) {
@@ -553,18 +564,6 @@
       </button>
     </div>
   </header>
-
-  {#if toast}
-    <div
-      class="reveal flex items-center justify-between rounded-xl border px-4 py-2.5 font-mono text-xs"
-      style={toast.kind === 'error'
-        ? 'border-color: var(--toast-err-border); background: var(--toast-err-bg); color: var(--toast-err-text);'
-        : 'border-color: var(--toast-ok-border); background: var(--toast-ok-bg); color: var(--toast-ok-text);'}
-    >
-      <span>{toast.text}</span>
-      <button onclick={() => (toast = null)} class="opacity-70 hover:opacity-100">✕</button>
-    </div>
-  {/if}
 
   <!-- MAIN TWO-COLUMN DECK -->
   <div class="grid flex-1 grid-cols-1 items-start gap-[18px] lg:grid-cols-[420px_1fr]">
@@ -1201,5 +1200,28 @@
         </div>
       </form>
     </div>
+  </div>
+{/if}
+
+{#if toast}
+  <div
+    class="deck-toast fixed right-5 bottom-5 z-50 flex max-w-[400px] items-center gap-3 rounded-[14px] border px-4 py-3 font-mono text-xs"
+    role="status"
+    aria-live="polite"
+    transition:fly={{ y: 20, duration: 220, easing: cubicOut }}
+    style={toast.kind === 'error'
+      ? 'border-color: var(--toast-err-border); background: linear-gradient(var(--toast-err-bg), var(--toast-err-bg)), var(--surface); color: var(--toast-err-text);'
+      : 'border-color: var(--toast-ok-border); background: linear-gradient(var(--toast-ok-bg), var(--toast-ok-bg)), var(--surface); color: var(--toast-ok-text);'}
+  >
+    <span class="min-w-0 flex-1 leading-snug">{toast.text}</span>
+    <button
+      type="button"
+      onclick={dismissToast}
+      class="shrink-0 rounded-lg p-1 opacity-70 transition hover:bg-black/10 hover:opacity-100"
+      title="Закрыть"
+      aria-label="Закрыть уведомление"
+    >
+      <X class="h-3.5 w-3.5" />
+    </button>
   </div>
 {/if}
