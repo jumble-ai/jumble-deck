@@ -1,79 +1,102 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="jumble-ai/jumble-deck"
-ACTION="${1:-install}"
+readonly REPO="jumble-ai/jumble-deck"
 TMP_DIR=""
 
-cleanup() {
-  [[ -n "${TMP_DIR:-}" ]] && rm -rf "$TMP_DIR"
+log() {
+  printf '==> %s\n' "$1"
 }
-trap cleanup EXIT
 
-uninstall() {
-  echo "==> Stopping and removing JumbleDeck..."
-  systemctl --user disable --now jumble-deck.service 2>/dev/null || true
-  rm -f \
-    "$HOME/.local/bin/jumble-deck" \
-    "$HOME/.config/systemd/user/jumble-deck.service" \
-    "$HOME/.local/share/applications/jumble-deck.desktop" \
-    "$HOME/.local/share/icons/hicolor/512x512/apps/jumble-deck.png" \
-    "$HOME/.local/share/icons/hicolor/256x256/apps/jumble-deck.png" \
-    "$HOME/.local/share/icons/hicolor/128x128@2/apps/jumble-deck.png" \
-    "$HOME/.local/share/icons/hicolor/128x128/apps/jumble-deck.png" \
-    "$HOME/.local/share/icons/hicolor/64x64@2/apps/jumble-deck.png" \
-    "$HOME/.local/share/icons/hicolor/64x64/apps/jumble-deck.png"
-  systemctl --user daemon-reload 2>/dev/null || true
-  echo "==> Done. User config was kept in ~/.config/jumble-deck/"
+die() {
+  printf 'Error: %s\n' "$1" >&2
+  exit 1
+}
+
+cleanup() {
+  if [[ -n "${TMP_DIR:-}" && -d "$TMP_DIR" ]]; then
+    rm -rf "$TMP_DIR"
+  fi
+}
+
+require_cmds() {
+  local cmd
+  for cmd in "$@"; do
+    command -v "$cmd" >/dev/null 2>&1 || die "required command not found: $cmd"
+  done
+}
+
+resolve_latest_tag() {
+  local final_url tag
+  final_url=$(curl --proto '=https' --tlsv1.2 -fsSL -o /dev/null -w '%{url_effective}' \
+    "https://github.com/${REPO}/releases/latest")
+  tag="${final_url##*/}"
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][A-Za-z0-9.]+)?$ ]] \
+    || die "unexpected release tag: ${tag:-<empty>}"
+  printf '%s' "$tag"
 }
 
 install_latest() {
+  require_cmds curl tar sha256sum install sed uname mktemp
+
   local arch
-  arch="$(uname -m)"
-  if [[ "$arch" != "x86_64" ]]; then
-    echo "Error: prebuilt release currently supports x86_64 only (detected: $arch)." >&2
-    exit 1
-  fi
+  arch=$(uname -m)
+  [[ "$arch" == "x86_64" ]] || die "prebuilt releases support x86_64 only (detected: $arch)"
 
-  local tag archive url sums_url dir
-  tag="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep -m1 '"tag_name"' | cut -d '"' -f4)"
-  if [[ -z "$tag" ]]; then
-    echo "Error: could not determine latest release tag from GitHub." >&2
-    exit 1
-  fi
+  local bin_dir config_dir data_dir
+  bin_dir="${HOME}/.local/bin"
+  config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}"
+  data_dir="${XDG_DATA_HOME:-${HOME}/.local/share}"
 
+  local tag archive base_url dir
+  tag=$(resolve_latest_tag)
   archive="jumble-deck-${tag}-x86_64-unknown-linux-gnu.tar.gz"
-  url="https://github.com/${REPO}/releases/download/${tag}/${archive}"
-  sums_url="https://github.com/${REPO}/releases/download/${tag}/SHA256SUMS.txt"
+  base_url="https://github.com/${REPO}/releases/download/${tag}"
 
-  TMP_DIR="$(mktemp -d)"
+  TMP_DIR=$(mktemp -d)
+  trap 'cleanup' EXIT
 
-  echo "==> Downloading JumbleDeck ${tag}..."
-  curl -fsSL "$url" -o "$TMP_DIR/$archive"
-  curl -fsSL "$sums_url" -o "$TMP_DIR/SHA256SUMS.txt"
+  log "Downloading JumbleDeck ${tag}..."
+  curl --proto '=https' --tlsv1.2 -fsSL "${base_url}/${archive}" -o "${TMP_DIR}/${archive}"
+  curl --proto '=https' --tlsv1.2 -fsSL "${base_url}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt"
 
-  echo "==> Verifying SHA256 checksum..."
+  log "Verifying SHA256 checksum..."
   (cd "$TMP_DIR" && sha256sum -c --ignore-missing SHA256SUMS.txt)
 
-  tar -xzf "$TMP_DIR/$archive" -C "$TMP_DIR"
-  dir="$TMP_DIR/jumble-deck-${tag}-x86_64-unknown-linux-gnu"
+  tar -xzf "${TMP_DIR}/${archive}" -C "$TMP_DIR"
+  dir="${TMP_DIR}/jumble-deck-${tag}-x86_64-unknown-linux-gnu"
 
-  echo "==> Installing binary, desktop entry, icons, and systemd user unit..."
-  install -Dm755 "$dir/jumble-deck" "$HOME/.local/bin/jumble-deck"
-  sed "s|/usr/bin/jumble-deck|%h/.local/bin/jumble-deck|" "$dir/deploy/jumble-deck.service" \
-    | install -Dm644 /dev/stdin "$HOME/.config/systemd/user/jumble-deck.service"
-  sed "s|^Exec=.*|Exec=$HOME/.local/bin/jumble-deck open|" "$dir/deploy/jumble-deck.desktop" \
-    | install -Dm644 /dev/stdin "$HOME/.local/share/applications/jumble-deck.desktop"
+  log "Installing binary, icons, desktop entry, and systemd user unit..."
+  install -Dm755 "${dir}/jumble-deck" "${bin_dir}/jumble-deck"
 
-  install -Dm644 "$dir/deploy/icons/jumble-deck.png" "$HOME/.local/share/icons/hicolor/512x512/apps/jumble-deck.png"
-  install -Dm644 "$dir/deploy/icons/jumble-deck-256.png" "$HOME/.local/share/icons/hicolor/256x256/apps/jumble-deck.png"
-  install -Dm644 "$dir/deploy/icons/jumble-deck-256.png" "$HOME/.local/share/icons/hicolor/128x128@2/apps/jumble-deck.png"
-  install -Dm644 "$dir/deploy/icons/jumble-deck-128.png" "$HOME/.local/share/icons/hicolor/128x128/apps/jumble-deck.png"
-  install -Dm644 "$dir/deploy/icons/jumble-deck-128.png" "$HOME/.local/share/icons/hicolor/64x64@2/apps/jumble-deck.png"
-  install -Dm644 "$dir/deploy/icons/jumble-deck-64.png" "$HOME/.local/share/icons/hicolor/64x64/apps/jumble-deck.png"
+  sed 's|/usr/bin/jumble-deck|%h/.local/bin/jumble-deck|' \
+    "${dir}/deploy/jumble-deck.service" \
+    | install -Dm644 /dev/stdin "${config_dir}/systemd/user/jumble-deck.service"
 
-  update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
-  gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+  local bin_escaped
+  bin_escaped="${bin_dir//|/\\|}/jumble-deck"
+  sed "s|^Exec=.*|Exec=${bin_escaped} open|" \
+    "${dir}/deploy/jumble-deck.desktop" \
+    | install -Dm644 /dev/stdin "${data_dir}/applications/jumble-deck.desktop"
+
+  local icon_specs=(
+    "jumble-deck.png:512x512"
+    "jumble-deck-256.png:256x256"
+    "jumble-deck-256.png:128x128@2"
+    "jumble-deck-128.png:128x128"
+    "jumble-deck-128.png:64x64@2"
+    "jumble-deck-64.png:64x64"
+  )
+  local spec src size
+  for spec in "${icon_specs[@]}"; do
+    src="${spec%%:*}"
+    size="${spec##*:}"
+    install -Dm644 "${dir}/deploy/icons/${src}" \
+      "${data_dir}/icons/hicolor/${size}/apps/jumble-deck.png"
+  done
+
+  update-desktop-database "${data_dir}/applications" 2>/dev/null || true
+  gtk-update-icon-cache -f -t "${data_dir}/icons/hicolor" 2>/dev/null || true
 
   if command -v systemctl >/dev/null 2>&1; then
     systemctl --user daemon-reload || true
@@ -81,16 +104,47 @@ install_latest() {
     systemctl --user restart jumble-deck.service || true
   fi
 
-  echo ""
-  echo "JumbleDeck ${tag} установлен и запущен!"
-  echo "Откройте панель: http://jdeck.localhost:17890 (или нажмите иконку в трее)"
+  printf '\nJumbleDeck %s установлен и запущен!\n' "$tag"
+  printf 'Откройте панель: http://jdeck.localhost:17890 (или кликните иконку в трее)\n'
 }
 
-case "$ACTION" in
-  install|upgrade) install_latest ;;
-  uninstall|remove) uninstall ;;
-  *)
-    echo "Usage: $0 [install|uninstall]" >&2
-    exit 1
-    ;;
-esac
+uninstall() {
+  local bin_dir config_dir data_dir
+  bin_dir="${HOME}/.local/bin"
+  config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}"
+  data_dir="${XDG_DATA_HOME:-${HOME}/.local/share}"
+
+  log "Stopping and removing JumbleDeck..."
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user disable --now jumble-deck.service 2>/dev/null || true
+  fi
+
+  rm -f \
+    "${bin_dir}/jumble-deck" \
+    "${config_dir}/systemd/user/jumble-deck.service" \
+    "${data_dir}/applications/jumble-deck.desktop" \
+    "${data_dir}/icons/hicolor/512x512/apps/jumble-deck.png" \
+    "${data_dir}/icons/hicolor/256x256/apps/jumble-deck.png" \
+    "${data_dir}/icons/hicolor/128x128@2/apps/jumble-deck.png" \
+    "${data_dir}/icons/hicolor/128x128/apps/jumble-deck.png" \
+    "${data_dir}/icons/hicolor/64x64@2/apps/jumble-deck.png" \
+    "${data_dir}/icons/hicolor/64x64/apps/jumble-deck.png"
+
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload 2>/dev/null || true
+  fi
+
+  log "Done. User config was kept in ${config_dir}/jumble-deck/"
+}
+
+main() {
+  local action="${1:-install}"
+  case "$action" in
+    install|upgrade) install_latest ;;
+    uninstall|remove) uninstall ;;
+    -h|--help) printf 'Usage: %s [install|uninstall]\n' "$0" ;;
+    *) die "unknown command: ${action} (use install or uninstall)" ;;
+  esac
+}
+
+main "$@"
