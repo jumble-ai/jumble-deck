@@ -1,13 +1,13 @@
 # JumbleDeck
 
-Лёгкий Rust-демон + встроенный браузерный Web UI для **Xray-core (`26+`)** с нативной поддержкой подписок **Remnawave** (`XRAY_JSON` со строгими каскадами `3×3` и `CH-AUTO`, `x-hwid`) и share-ссылок (`vless://`, `hysteria2://`, `trojan://`, `ss://`).
+Лёгкий Rust-демон + встроенный браузерный Web UI для **Xray-core (`26+`)** с нативной поддержкой подписок **Remnawave** (`XRAY_JSON` с балансировщиками и резервными маршрутами, `x-hwid`) и share-ссылок (`vless://`, `hysteria2://`, `trojan://`, `ss://`).
 
 ## Возможности
 
 - **Web UI на `http://jdeck.localhost:17890`** (`http://127.0.0.1:17890`), вшитый в один релизный бинарник (0 МБ RAM, когда вкладка закрыта): дизайн **`Aether Prism`** с тёмной и светлой темой, локальные шрифты `IBM Plex Sans` + `IBM Plex Mono` (без внешних запросов), переключение режимов **`Smart` | `Global`**, выбор подписки, график скорости и свёрнутые по умолчанию логи.
 - **Интеграция в рабочий стол Linux (KDE Plasma Wayland / StatusNotifierItem):** нативная HiDPI-иконка в системном трее (`ksni 0.4`, левый клик открывает панель в браузере, правый клик — управление подключением и режимом), ярлык меню `JumbleDeck` и команда `jumble-deck open`.
 - **Стандарт заголовков Happ + `x-hwid` (`jd-<uuid>`):** `Profile-Title`, `Subscription-Userinfo` (включая безлимит `total=0`), `Profile-Update-Interval` (автообновление), `Support-Url`, `Profile-Web-Page-Url`, `Announce`/`Announce-Url`, `Sub-Info-*`, `Check-Url-Via-Proxy`, `Subscription-Pin`, `Subscription-Always-Hwid-Enable`, `New-Url`.
-- **Поддержка шаблонов Remnawave `XRAY_JSON`** (`CH-AUTO` `leastPing`, `CH-CASCADE` failover `3×3`, `vlessRouteId`, Hysteria2) + автоматический фолбэк на парсинг `XRAY_BASE64` с локальными правилами `Smart` (`Bypass RU`) / `Global`.
+- **Поддержка шаблонов Remnawave `XRAY_JSON`** (балансировщики `leastPing`, резервные outbounds, VLESS/Hysteria2) + автоматический фолбэк на парсинг `XRAY_BASE64` с локальными правилами `Smart` (`Bypass RU`) / `Global`.
 - **Нативный Linux TUN (`jdeck0`)** силами `Xray-core 26+` с автодетектом DNS (`systemd-resolved` или `TUN :53` под NetworkManager) и устойчивым стартом / suspend-resume через `zbus` (`PrepareForSleep`).
 - **Живая телеметрия по SSE:** логи, градиентный график скорости RX/TX и HTTP 204 пинг (маскированный активный Xray JSON доступен через `GET /api/config/active`).
 
