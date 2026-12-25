@@ -47,8 +47,6 @@
   --ok-glow: 0 0 8px rgba(44, 229, 167, 0.8);
   --warn-color: #fbbf24;
   --err-color: #fb7185;
-  --badge-cascade-bg: rgba(158, 91, 255, 0.18);
-  --badge-cascade-border: rgba(180, 130, 255, 0.48);
   --badge-auto-bg: rgba(41, 197, 255, 0.16);
   --badge-auto-border: rgba(74, 212, 255, 0.48);
   --badge-json-bg: rgba(91, 123, 255, 0.17);
@@ -100,8 +98,6 @@
   --ok-glow: 0 0 7px rgba(5, 150, 105, 0.45);
   --warn-color: #b45309;
   --err-color: #be123c;
-  --badge-cascade-bg: rgba(124, 58, 237, 0.12);
-  --badge-cascade-border: rgba(124, 58, 237, 0.36);
   --badge-auto-bg: rgba(2, 132, 199, 0.12);
   --badge-auto-border: rgba(2, 132, 199, 0.36);
   --badge-json-bg: rgba(79, 70, 229, 0.11);
@@ -295,12 +291,6 @@
   border-color: var(--border-hi);
   background: var(--surface-hover);
   outline: none;
-}
-
-.tpl-cascade {
-  border-color: var(--badge-cascade-border);
-  background: var(--badge-cascade-bg);
-  color: var(--accent-violet);
 }
 
 .tpl-auto {

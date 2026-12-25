@@ -382,14 +382,14 @@
 
   function templateBadge(kind: string): { label: string; cls: string } {
     switch (kind) {
-      case 'xray_cascade':
-        return { label: '3×3 CASCADE', cls: 'tpl-cascade' };
-      case 'xray_auto':
-        return { label: 'AUTO BALANCER', cls: 'tpl-auto' };
       case 'xray_json':
+      case 'xray_cascade':
+      case 'xray_auto':
         return { label: 'XRAY JSON', cls: 'tpl-json' };
-      default:
+      case 'share_link':
         return { label: 'SHARE LINK', cls: 'tpl-share' };
+      default:
+        return { label: kind.toUpperCase(), cls: 'tpl-auto' };
     }
   }
 
@@ -607,7 +607,7 @@
                 class="deck-input rounded-[9px] px-2 py-1.5 font-mono text-[11px]"
                 title="User-Agent для Remnawave"
               >
-                <option value="">Happ/JDeck (XRAY_JSON 3×3)</option>
+                <option value="">Happ/JDeck (XRAY_JSON)</option>
                 <option value="v2raytun/2.0.0">v2raytun (Base64 links)</option>
               </select>
             </div>

@@ -340,23 +340,18 @@ fn profile_from_xray_json(config: Value, sub_id: Option<Uuid>, idx: usize) -> Pr
 }
 
 fn detect_template_kind(config: &Value) -> String {
-    let balancers = config
-        .pointer("/routing/balancers")
-        .and_then(Value::as_array);
-    if let Some(arr) = balancers
-        && !arr.is_empty()
+    if let Some(balancers) = config.pointer("/routing/balancers").and_then(Value::as_array)
+        && !balancers.is_empty()
     {
-        let has_backup = config
-            .get("outbounds")
-            .and_then(Value::as_array)
-            .is_some_and(|outs| {
-                outs.iter()
-                    .any(|o| o.get("tag").and_then(Value::as_str) == Some("backup"))
-            });
-        if has_backup {
-            return "xray_cascade".to_string();
+        if let Some(strategy) = balancers[0]
+            .pointer("/strategy/type")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return strategy.to_string();
         }
-        return "xray_auto".to_string();
+        return "balancer".to_string();
     }
     "xray_json".to_string()
 }
