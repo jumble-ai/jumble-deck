@@ -27,7 +27,7 @@ optdepends=(
 install="${_pkgname}.install"
 options=('!strip' '!debug')
 source_x86_64=("${_pkgname}-${pkgver}-x86_64.tar.gz::${url}/releases/download/v${pkgver}/${_pkgname}-v${pkgver}-x86_64-unknown-linux-gnu.tar.gz")
-sha256sums_x86_64=('f7320a0527bc002b7a1c4669e7eb1f4687db9491877e443b38d874a7ba4b0606')
+sha256sums_x86_64=('bcd80502ecb2b0e725946268742551e4a3ccea6ed2f2d7d8074eceed55c4327a')
 
 package() {
   cd "${srcdir}/${_pkgname}-v${pkgver}-x86_64-unknown-linux-gnu"
