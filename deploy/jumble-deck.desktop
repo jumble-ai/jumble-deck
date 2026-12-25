@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=JumbleDeck
+GenericName=Xray-core Control Panel
+Comment=Xray-core Control Panel
+Exec=jumble-deck open
+Icon=jumble-deck
+Terminal=false
+Categories=Network;Utility;
+Keywords=xray;proxy;jumble;deck;
+StartupNotify=false

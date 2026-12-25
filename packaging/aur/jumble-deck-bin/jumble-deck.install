@@ -1,0 +1,21 @@
+post_install() {
+  cat <<'EOF'
+==> JumbleDeck installed!
+  1. Enable and start the user daemon:
+       systemctl --user enable --now jumble-deck.service
+  2. Open the Web UI:
+       jumble-deck open   (or http://jdeck.localhost:17890)
+  3. SOCKS5/HTTP proxy mode works immediately without extra privileges.
+     For optional system-wide TUN mode (jdeck0), grant capabilities to /usr/bin/xray:
+       pkexec setcap cap_net_admin,cap_net_raw+ep /usr/bin/xray
+     Optional systemd-resolved polkit rule & pacman upgrade hook examples are in:
+       /usr/share/doc/jumble-deck/examples/
+EOF
+}
+
+post_upgrade() {
+  cat <<'EOF'
+==> Restart the JumbleDeck user service to apply updates:
+      systemctl --user try-restart jumble-deck.service
+EOF
+}

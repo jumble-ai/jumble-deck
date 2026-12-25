@@ -1,0 +1,26 @@
+# Build & packaging artifacts
+/target
+/web/node_modules
+/web/dist
+*.log
+*.pkg.tar.*
+*.tar.gz
+SHA256SUMS*
+.DS_Store
+
+# Sensitive configs, subscriptions, keys, and local overrides
+config.json
+xray.json
+probe-*.json
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.p12
+*.kdbx
+*.secret
+secrets.*
+*subscription*.txt
+*subscription*.json
+hwid*

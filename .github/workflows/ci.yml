@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Check and build Web UI
+        working-directory: web
+        run: |
+          npm ci
+          npm run check
+          npm run build
+      - name: Run Rust unit tests & verify TS bindings
+        run: |
+          cargo test --locked
+          git diff --exit-code web/src/lib/bindings/
+      - name: Clippy and release build
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo build --locked --release

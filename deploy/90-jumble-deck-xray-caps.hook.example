@@ -1,0 +1,18 @@
+# Optional user-installed pacman hook to re-apply TUN capabilities after xray upgrades.
+# Install manually ONLY if you want non-root TUN mode via /usr/bin/xray:
+#   pkexec install -Dm644 /usr/share/doc/jumble-deck/examples/90-jumble-deck-xray-caps.hook \
+#     /etc/pacman.d/hooks/90-jumble-deck-xray-caps.hook
+#
+# Tip: to restrict TUN capability to wheel members only, also tighten ownership/mode:
+#   chown root:wheel /usr/bin/xray && chmod 0750 /usr/bin/xray
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/bin/xray
+
+[Action]
+Description = Restoring CAP_NET_ADMIN/CAP_NET_RAW on /usr/bin/xray for JumbleDeck TUN...
+When = PostTransaction
+Exec = /usr/bin/setcap cap_net_admin,cap_net_raw+ep /usr/bin/xray

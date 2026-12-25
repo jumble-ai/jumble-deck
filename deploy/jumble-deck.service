@@ -1,0 +1,13 @@
+[Unit]
+Description=JumbleDeck — Xray-core Daemon & Web Control Plane
+After=dbus.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/jumble-deck --listen 127.0.0.1:17890
+Restart=on-failure
+RestartSec=3s
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=default.target
