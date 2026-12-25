@@ -191,6 +191,7 @@
         if (!q) return true;
         return (
           p.name.toLowerCase().includes(q) ||
+          (p.description?.toLowerCase().includes(q) ?? false) ||
           p.address.toLowerCase().includes(q) ||
           p.protocol.toLowerCase().includes(q)
         );
@@ -200,7 +201,6 @@
         active: snap!.active_profile_id === p.id && isConnected,
         loading: busyProfileId === p.id,
         ms: snap!.latencies[p.id],
-        badge: templateBadge(p.template_kind),
       }));
   });
 
@@ -392,19 +392,6 @@
     await navigator.clipboard.writeText(text);
     copiedCapCmd = true;
     setTimeout(() => (copiedCapCmd = false), 1400);
-  }
-
-  function templateBadge(kind: string): { label: string; cls: string } {
-    switch (kind) {
-      case 'xray_json':
-      case 'xray_cascade':
-      case 'xray_auto':
-        return { label: 'XRAY JSON', cls: 'tpl-json' };
-      case 'share_link':
-        return { label: 'SHARE LINK', cls: 'tpl-share' };
-      default:
-        return { label: kind.toUpperCase(), cls: 'tpl-auto' };
-    }
   }
 
   function latencyColorVar(ms: number | null | undefined): string {
@@ -980,7 +967,7 @@
           </div>
         {:else}
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {#each filteredProfiles as { p, active, loading, ms, badge } (p.id)}
+            {#each filteredProfiles as { p, active, loading, ms } (p.id)}
               <div
                 onclick={() => handleConnect(p.id)}
                 onkeydown={(e) => e.key === 'Enter' && handleConnect(p.id)}
@@ -995,6 +982,15 @@
                     <div class="truncate text-sm font-semibold" style="color: var(--text);">
                       {p.name}
                     </div>
+                    {#if p.description}
+                      <div
+                        class="mt-0.5 truncate text-[11.5px]"
+                        style="color: var(--text-3);"
+                        title={p.description}
+                      >
+                        {p.description}
+                      </div>
+                    {/if}
                   </div>
                   {#if loading}
                     <RefreshCw
@@ -1007,17 +1003,12 @@
                 </div>
 
                 <div class="mt-3.5 flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-1.5">
-                    <span
-                      class="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
-                      style="background: var(--chip-bg); color: var(--text-2);"
-                    >
-                      {p.protocol}
-                    </span>
-                    <span class="rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold {badge.cls}">
-                      {badge.label}
-                    </span>
-                  </div>
+                  <span
+                    class="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                    style="background: var(--chip-bg); color: var(--text-2);"
+                  >
+                    {p.protocol}
+                  </span>
 
                   <button
                     onclick={(e) => handlePing(p.id, e)}

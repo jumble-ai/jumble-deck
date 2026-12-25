@@ -50,10 +50,6 @@
   --err-color: #fb7185;
   --badge-auto-bg: rgba(41, 197, 255, 0.16);
   --badge-auto-border: rgba(74, 212, 255, 0.48);
-  --badge-json-bg: rgba(91, 123, 255, 0.17);
-  --badge-json-border: rgba(120, 150, 255, 0.46);
-  --badge-share-bg: rgba(148, 163, 184, 0.14);
-  --badge-share-border: rgba(148, 163, 184, 0.32);
   --toast-ok-bg: rgba(52, 211, 153, 0.14);
   --toast-ok-border: rgba(52, 211, 153, 0.42);
   --toast-ok-text: #a7f3d0;
@@ -103,10 +99,6 @@
   --err-color: #be123c;
   --badge-auto-bg: rgba(2, 132, 199, 0.12);
   --badge-auto-border: rgba(2, 132, 199, 0.36);
-  --badge-json-bg: rgba(79, 70, 229, 0.11);
-  --badge-json-border: rgba(79, 70, 229, 0.34);
-  --badge-share-bg: rgba(71, 85, 105, 0.1);
-  --badge-share-border: rgba(71, 85, 105, 0.28);
   --toast-ok-bg: rgba(16, 185, 129, 0.14);
   --toast-ok-border: rgba(5, 150, 105, 0.38);
   --toast-ok-text: #065f46;
@@ -295,24 +287,6 @@
   border-color: var(--border-hi);
   background: var(--surface-hover);
   outline: none;
-}
-
-.tpl-auto {
-  border-color: var(--badge-auto-border);
-  background: var(--badge-auto-bg);
-  color: var(--accent-text);
-}
-
-.tpl-json {
-  border-color: var(--badge-json-border);
-  background: var(--badge-json-bg);
-  color: var(--accent-text);
-}
-
-.tpl-share {
-  border-color: var(--badge-share-border);
-  background: var(--badge-share-bg);
-  color: var(--text-2);
 }
 
 .deck-announce {

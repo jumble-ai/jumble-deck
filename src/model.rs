@@ -197,6 +197,7 @@ pub struct ProfileView {
     pub id: Uuid,
     pub subscription_id: Option<Uuid>,
     pub name: String,
+    pub description: Option<String>,
     pub protocol: String,
     pub address: String,
     pub port: u16,
@@ -205,10 +206,20 @@ pub struct ProfileView {
 
 impl From<&Profile> for ProfileView {
     fn from(p: &Profile) -> Self {
+        let description = match &p.payload {
+            ProfilePayload::XrayJson { config } => config
+                .pointer("/meta/serverDescription")
+                .and_then(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned),
+            ProfilePayload::Outbound { .. } => None,
+        };
         Self {
             id: p.id,
             subscription_id: p.subscription_id,
             name: p.name.clone(),
+            description,
             protocol: p.protocol.clone(),
             address: p.address.clone(),
             port: p.port,
