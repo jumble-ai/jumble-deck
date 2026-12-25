@@ -401,6 +401,36 @@ fn ensure_outbound(outbounds: &mut Vec<Value>, tag: &str, def: Value) {
     }
 }
 
+/// Binds all outbound sockets in an ephemeral probe config to a physical network interface
+/// so latency probes bypass an active TUN (`jdeck0`) and avoid double-tunneling.
+pub fn bind_outbounds_to_interface(cfg: &mut Value, iface: &str) {
+    let Some(outs) = cfg.get_mut("outbounds").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for out in outs {
+        let Some(obj) = out.as_object_mut() else {
+            continue;
+        };
+        if matches!(
+            obj.get("protocol").and_then(Value::as_str),
+            Some("blackhole" | "dns")
+        ) {
+            continue;
+        }
+        let ss = obj
+            .entry("streamSettings".to_string())
+            .or_insert_with(|| json!({}));
+        if let Some(ss_map) = ss.as_object_mut() {
+            let sockopt = ss_map
+                .entry("sockopt".to_string())
+                .or_insert_with(|| json!({}));
+            if let Some(so_map) = sockopt.as_object_mut() {
+                so_map.insert("interface".to_string(), json!(iface));
+            }
+        }
+    }
+}
+
 const BOOTSTRAP_DNS_IP: &str = "77.88.8.8";
 
 /// Ensures proxy outbound hostnames (e.g. `*.example.network`) always resolve directly via
@@ -641,7 +671,8 @@ mod tests {
             None,
         )
         .unwrap();
-        let cfg_hy2 = build_runnable_config(&hy2, &settings, None);
+        let mut cfg_hy2 = build_runnable_config(&hy2, &settings, Some(10888));
+        bind_outbounds_to_interface(&mut cfg_hy2, "lo");
         test_with_local_xray(&cfg_hy2);
     }
 

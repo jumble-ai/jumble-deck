@@ -19,7 +19,8 @@ use crate::model::{
 };
 use crate::store::{atomic_write, now_unix, runtime_dir, save, write_secret_file};
 use crate::sub::{DEFAULT_USER_AGENT, fetch_subscription, is_public_ip, is_safe_public_url, parse_subscription_body};
-use crate::xray::config::{build_runnable_config, redact_config};
+use crate::suspend::physical_default_interface;
+use crate::xray::config::{bind_outbounds_to_interface, build_runnable_config, redact_config};
 
 const MAX_LOGS: usize = 500;
 const PROBE_URL: &str = "https://connectivitycheck.gstatic.com/generate_204";
@@ -750,7 +751,15 @@ impl AppState {
         let ms = if is_active {
             measure_http_via_socks(settings.socks_port, &check_url).await
         } else {
-            measure_profile_ephemeral(&profile, &settings, &check_url).await
+            // If system TUN is currently active and xray has CAP_NET_RAW, bind the ephemeral probe
+            // to the physical default interface so we measure direct server latency (no double VPN).
+            let active_tun_iface = self.proc.lock().await.as_ref().and_then(|p| p.iface.clone());
+            let has_caps = self.health.read().await.xray_has_tun_caps;
+            let bypass_iface = active_tun_iface
+                .filter(|_| has_caps)
+                .and_then(|tun| physical_default_interface(&tun));
+            measure_profile_ephemeral(&profile, &settings, &check_url, bypass_iface.as_deref())
+                .await
         };
 
         self.latencies
@@ -835,6 +844,15 @@ async fn measure_http_via_socks(port: u16, url: &str) -> Option<u32> {
         .timeout(Duration::from_secs(5))
         .build()
         .ok()?;
+
+    // Request 1: warm-up (establishes proxy tunnel + remote TLS keep-alive). Fails fast if unreachable.
+    let warm = client.get(url).send().await.ok()?;
+    if !(warm.status().is_success() || warm.status().as_u16() == 204) {
+        return None;
+    }
+    let _ = warm.bytes().await;
+
+    // Request 2: measure actual 1-RTT HTTP round-trip over the established tunnel.
     let start = Instant::now();
     let resp = client.get(url).send().await.ok()?;
     if resp.status().is_success() || resp.status().as_u16() == 204 {
@@ -856,9 +874,13 @@ async fn measure_profile_ephemeral(
     profile: &Profile,
     settings: &Settings,
     check_url: &str,
+    bypass_iface: Option<&str>,
 ) -> Option<u32> {
     let port = free_loopback_port()?;
-    let cfg = build_runnable_config(profile, settings, Some(port));
+    let mut cfg = build_runnable_config(profile, settings, Some(port));
+    if let Some(iface) = bypass_iface {
+        bind_outbounds_to_interface(&mut cfg, iface);
+    }
     let rt_dir = runtime_dir().ok()?;
     let cfg_path = rt_dir.join(format!("probe-{}.json", Uuid::new_v4().simple()));
     let cfg_bytes = serde_json::to_vec(&cfg).ok()?;

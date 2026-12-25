@@ -148,17 +148,25 @@ pub async fn wait_for_network(ignore_iface: &str, timeout: Duration) -> bool {
 }
 
 fn has_default_route(ignore_iface: &str) -> bool {
-    has_default_ipv4_route(ignore_iface) || has_default_ipv6_route(ignore_iface)
+    physical_default_interface(ignore_iface).is_some()
 }
 
-fn has_default_ipv4_route(ignore_iface: &str) -> bool {
-    let Ok(table) = std::fs::read_to_string("/proc/net/route") else {
-        return false;
-    };
-    parse_ipv4_default_route(&table, ignore_iface)
+/// Returns the first active physical default-route interface name (excluding `lo` and `ignore_iface`).
+pub fn physical_default_interface(ignore_iface: &str) -> Option<String> {
+    if let Ok(table) = std::fs::read_to_string("/proc/net/route")
+        && let Some(iface) = parse_ipv4_default_interface(&table, ignore_iface)
+    {
+        return Some(iface);
+    }
+    if let Ok(table) = std::fs::read_to_string("/proc/net/ipv6_route")
+        && let Some(iface) = parse_ipv6_default_interface(&table, ignore_iface)
+    {
+        return Some(iface);
+    }
+    None
 }
 
-fn parse_ipv4_default_route(table: &str, ignore_iface: &str) -> bool {
+fn parse_ipv4_default_interface(table: &str, ignore_iface: &str) -> Option<String> {
     for line in table.lines().skip(1) {
         let cols: Vec<&str> = line.split_whitespace().collect();
         if cols.len() >= 8 {
@@ -168,21 +176,14 @@ fn parse_ipv4_default_route(table: &str, ignore_iface: &str) -> bool {
             // RTF_UP (0x1) covers both gatewayed Ethernet/Wi-Fi and point-to-point (PPPoE/cellular)
             if iface != ignore_iface && iface != "lo" && dest == "00000000" && (flags & 0x1) == 0x1
             {
-                return true;
+                return Some(iface.to_string());
             }
         }
     }
-    false
+    None
 }
 
-fn has_default_ipv6_route(ignore_iface: &str) -> bool {
-    let Ok(table) = std::fs::read_to_string("/proc/net/ipv6_route") else {
-        return false;
-    };
-    parse_ipv6_default_route(&table, ignore_iface)
-}
-
-fn parse_ipv6_default_route(table: &str, ignore_iface: &str) -> bool {
+fn parse_ipv6_default_interface(table: &str, ignore_iface: &str) -> Option<String> {
     for line in table.lines() {
         let cols: Vec<&str> = line.split_whitespace().collect();
         if cols.len() >= 10 {
@@ -196,11 +197,11 @@ fn parse_ipv6_default_route(table: &str, ignore_iface: &str) -> bool {
                 && prefix == "00"
                 && (flags & 0x1) == 0x1
             {
-                return true;
+                return Some(iface.to_string());
             }
         }
     }
-    false
+    None
 }
 
 #[cfg(test)]
@@ -212,17 +213,23 @@ mod tests {
         let ppp = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
                    jdeck0\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0\n\
                    ppp0\t00000000\t00000000\t0001\t0\t0\t100\t00000000\t0\t0\t0\n";
-        assert!(parse_ipv4_default_route(ppp, "jdeck0"));
+        assert_eq!(
+            parse_ipv4_default_interface(ppp, "jdeck0").as_deref(),
+            Some("ppp0")
+        );
 
         let only_tun = "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
                         jdeck0\t00000000\t00000000\t0003\t0\t0\t0\t00000000\t0\t0\t0\n";
-        assert!(!parse_ipv4_default_route(only_tun, "jdeck0"));
+        assert!(parse_ipv4_default_interface(only_tun, "jdeck0").is_none());
     }
 
     #[test]
     fn detects_ipv6_default_route() {
         let v6 = "00000000000000000000000000000000 00 00000000000000000000000000000000 00 fe800000000000000000000000000001 00000100 00000001 00000000 00000003 eth0\n";
-        assert!(parse_ipv6_default_route(v6, "jdeck0"));
-        assert!(!parse_ipv6_default_route(v6, "eth0"));
+        assert_eq!(
+            parse_ipv6_default_interface(v6, "jdeck0").as_deref(),
+            Some("eth0")
+        );
+        assert!(parse_ipv6_default_interface(v6, "eth0").is_none());
     }
 }
