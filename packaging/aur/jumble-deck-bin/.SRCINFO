@@ -1,6 +1,6 @@
 pkgbase = jumble-deck-bin
 	pkgdesc = Lightweight Rust daemon + embedded Web UI for Xray-core with native Remnawave XRAY_JSON & x-hwid support (prebuilt binary)
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	url = https://github.com/jumble-ai/jumble-deck
 	install = jumble-deck.install
@@ -16,12 +16,12 @@ pkgbase = jumble-deck-bin
 	optdepends = polkit: graphical privilege elevation (pkexec) for optional TUN mode setup
 	optdepends = v2ray-domain-list-community: geosite.dat rules for Smart (Bypass RU) routing
 	optdepends = v2ray-geoip: geoip.dat routing rules
-	provides = jumble-deck=0.1.0
+	provides = jumble-deck=0.1.1
 	conflicts = jumble-deck
 	conflicts = jumble-deck-git
 	options = !strip
 	options = !debug
-	source_x86_64 = jumble-deck-0.1.0-x86_64.tar.gz::https://github.com/jumble-ai/jumble-deck/releases/download/v0.1.0/jumble-deck-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
-	sha256sums_x86_64 = a55a7983be4451d517b5465c0922c1294c323e83a536937184d1eb60b5785322
+	source_x86_64 = jumble-deck-0.1.1-x86_64.tar.gz::https://github.com/jumble-ai/jumble-deck/releases/download/v0.1.1/jumble-deck-v0.1.1-x86_64-unknown-linux-gnu.tar.gz
+	sha256sums_x86_64 = 646d5c7392a72d45b1e4bb44a2657fbdf76fd2a5741cd6642b69f02fa14ddcb1
 
 pkgname = jumble-deck-bin

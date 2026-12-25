@@ -30,7 +30,7 @@ optdepends=(
 install="${pkgname}.install"
 options=('!lto' '!debug')
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('7b7dd0b1628211e09262f166ae783722ead1309dc7d8028ee23dbc6e758aa8dd')
+sha256sums=('1ce948aa2de1dff079e935a054fe7a1880a3c06f720ebe4e6c2a801ccc700ef4')
 
 prepare() {
   cd "${srcdir}/${pkgname}-${pkgver}"

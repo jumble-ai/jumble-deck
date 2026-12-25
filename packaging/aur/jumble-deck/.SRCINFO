@@ -1,6 +1,6 @@
 pkgbase = jumble-deck
 	pkgdesc = Lightweight Rust daemon + embedded Web UI for Xray-core with native Remnawave XRAY_JSON & x-hwid support
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	url = https://github.com/jumble-ai/jumble-deck
 	install = jumble-deck.install
@@ -23,7 +23,7 @@ pkgbase = jumble-deck
 	optdepends = v2ray-geoip: geoip.dat routing rules
 	options = !lto
 	options = !debug
-	source = jumble-deck-0.1.0.tar.gz::https://github.com/jumble-ai/jumble-deck/archive/refs/tags/v0.1.0.tar.gz
-	sha256sums = 7b7dd0b1628211e09262f166ae783722ead1309dc7d8028ee23dbc6e758aa8dd
+	source = jumble-deck-0.1.1.tar.gz::https://github.com/jumble-ai/jumble-deck/archive/refs/tags/v0.1.1.tar.gz
+	sha256sums = 1ce948aa2de1dff079e935a054fe7a1880a3c06f720ebe4e6c2a801ccc700ef4
 
 pkgname = jumble-deck
